@@ -222,6 +222,38 @@
     flow: d => `<ol class="sv sv-fl">${d.map(([r, t, c, n]) => `<li><i style="--c:${c || '#888'}"></i><div><b>${E(r)}</b>${t ? `<span>${E(t)}</span>` : ''}${n ? `<small>${E(n)}</small>` : ''}</div></li>`).join('')}</ol>`,
     agg: d => `<div class="sv sv-tw"><table class="sp-tbl sv-agt"><thead><tr><th>Group</th>${d.h.map(h => `<th>${E(h)}</th>`).join('')}</tr></thead><tbody>${d.r.map(([g, ...v]) => `<tr><td><b>${E(g)}</b></td>${v.map(x => `<td>${aggDot(x, g)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="sp-note">● clumped = agglutination (positive) · smooth = no agglutination (negative)</p></div>`
   };
+  /* ---------- antiglobulin (Coombs) mechanism + agglutination grading ---------- */
+  const RC = '#d94a5c', RCL = '#f3b3bd', IGG = '#2f6fd6', AHG = '#1f9d6b';
+  const cell = (x, y, ab, r = 13) => ci(x, y, r, RC, ' stroke="#a8283a" stroke-width="1"') + ci(x - 3, y - 3, r * 0.35, RCL, ' opacity=".55"') +
+    (ab ? [0, 1.6, 3.2, 4.8].map(a => { const ax = x + Math.cos(a) * (r + 1), ay = y + Math.sin(a) * (r + 1), d = a * 57.3 + 90; return rot(ax, ay, d / 57.3, `<path d="M0 0V-5M0 -5L-3 -9M0 -5L3 -9" stroke="${IGG}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`); }).join('') : '');
+  const freeAb = (x, y) => `<path d="M${x} ${y}v-5m0 0l-3 -4m3 4l3 -4" stroke="${IGG}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  const bridge = (x, y) => `<path d="M${x - 9} ${y}h18M${x - 9} ${y}l-3 -3m3 3l-3 3M${x + 9} ${y}l3 -3m-3 3l3 3" stroke="${AHG}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  const arrow = (x1, x2, y, t) => `<path d="M${x1} ${y}H${x2}" stroke="currentColor" stroke-width="1.4" marker-end="url(#svah)"/>${t ? T((x1 + x2) / 2, y - 7, t, { a: 'middle', fs: 8.5 }) : ''}`;
+  const defsA = '<defs><marker id="svah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+  const COOMBS = {
+    // labels sit under each stage so nothing overlaps on a phone
+    dat: () => `<svg viewBox="0 0 300 128" role="img" aria-label="Direct antiglobulin test: coated patient cells plus AHG give agglutination">${defsA}
+${cell(46, 52, 1, 12)}${cell(84, 62, 1, 12)}${T(65, 100, 'Patient’s red cells', { a: 'middle', b: 1, fs: 9.5 })}${T(65, 113, 'already coated in the body', { a: 'middle', fs: 8.5 })}
+${arrow(112, 168, 57, '+ AHG')}
+${cell(198, 57, 1, 12)}${bridge(227, 57)}${cell(256, 57, 1, 12)}${T(227, 100, 'AHG bridges the cells', { a: 'middle', b: 1, fs: 9.5 })}${T(227, 113, '= agglutination (DAT +)', { a: 'middle', fs: 8.5 })}</svg>`,
+    iat: () => `<svg viewBox="0 0 300 128" role="img" aria-label="Indirect antiglobulin test: serum antibody sensitises reagent cells at 37 °C, then AHG gives agglutination">${defsA}
+${freeAb(14, 50)}${freeAb(26, 40)}${freeAb(20, 66)}${cell(50, 48, 0, 10)}${cell(60, 70, 0, 10)}${T(38, 100, 'Serum + O cells', { a: 'middle', b: 1, fs: 9 })}${T(38, 113, 'free antibody', { a: 'middle', fs: 8 })}
+${arrow(78, 108, 58, '37 °C')}
+${cell(128, 48, 1, 10)}${cell(142, 70, 1, 10)}${T(136, 100, 'Sensitised', { a: 'middle', b: 1, fs: 9 })}${T(136, 113, 'cells coated', { a: 'middle', fs: 8 })}
+${arrow(162, 204, 58, 'wash + AHG')}
+${cell(224, 58, 1, 10)}${bridge(247, 58)}${cell(270, 58, 1, 10)}${T(247, 100, 'Agglutination', { a: 'middle', b: 1, fs: 9 })}${T(247, 113, '= IAT positive', { a: 'middle', fs: 8 })}</svg>`
+  };
+  const GRADES = [['4+', 'One solid clump, clear background', 1, 0], ['3+', 'Several large clumps, clear background', 4, 0], ['2+', 'Medium clumps, clear background', 9, 0], ['1+', 'Small clumps, turbid red background', 18, 1], ['w+ / ±', 'Tiny clumps, only under a lens', 30, 2], ['0', 'Smooth suspension, no clumps', 0, 3], ['MF', 'Mixed field: clumps + many free cells', 3, 2]];
+  const gradeSVG = (n, bg, k) => {
+    const r = rng('g' + k), bgc = ['#fbeef0', '#f3c6cc', '#eaa1ab', '#e07b89'][bg];
+    let s = `<circle cx="22" cy="22" r="20" fill="${bgc}" stroke="#c9b9bd"/>`;
+    if (n === 1) s += `<path d="${pol(22, 22, t => 9 + 1.6 * Math.sin(5 * t), 40)}" fill="#a31f34"/>`;
+    else for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (n > 9 ? 14 : 11), sz = n <= 4 ? 4.6 : n <= 9 ? 2.8 : n <= 18 ? 1.7 : 1; s += ci(22 + Math.cos(a) * d, 22 + Math.sin(a) * d, sz, '#a31f34'); }
+    return `<svg class="sv-ag sv-gr" viewBox="0 0 44 44">${s}</svg>`;
+  };
+  V.coombs = k => `<div class="sv"><figure class="sv-c sv-coombs">${(COOMBS[k] || COOMBS.dat)()}<figcaption><span class="sv-key"><i style="background:${IGG}"></i>IgG antibody</span><span class="sv-key"><i style="background:${AHG}"></i>Anti-human globulin (AHG)</span><span class="sv-key"><i style="background:${RC}"></i>Red cell</span></figcaption></figure></div>`;
+  V.grade = () => `<div class="sv sv-g7">${GRADES.map(([g, t, n, bg]) => `<figure class="sv-c sv-cc">${gradeSVG(n, bg, g)}<figcaption><b>${E(g)}</b><small>${E(t)}</small></figcaption></figure>`).join('')}</div>`;
+
   const aggDot = (pos, seed) => `<svg class="sv-ag" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="${pos ? '#fbeef0' : '#e7a1ab'}" stroke="#c9b9bd"/>${pos ? dots('ag' + seed + pos, 9, 15, 15, 8, 2.4, '#b0283e') : ''}</svg>`;
 
   /* ============================ procedure diagrams ============================ */

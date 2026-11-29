@@ -1,4 +1,4 @@
-const CACHE_NAME = 'labgenie-v28.0';
+const CACHE_NAME = 'labgenie-v29.0';
 
 const urlsToCache = [
   './',
@@ -19,8 +19,8 @@ const urlsToCache = [
   './js/sop/guides.js',
   './js/sop/atlas-haem.js',
   './js/sop/bloodbank.js',
+  './js/sop/bloodbank2.js',
   './js/sop/learn.js',
-  './js/sop/micro.js',
   './js/sop/tests3a.js',
   './js/sop/tests3b.js',
   './js/sop/sop.js',
