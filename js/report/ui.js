@@ -45,7 +45,7 @@
   const seg = (p, opts) => { const v = String(getP(p)); return `<div class="seg rx-seg">${opts.map(([k, t]) => `<button class="${v === String(k) ? 'on' : ''}" data-ra="seg" data-k="${p}" data-v="${E(k)}">${t}</button>`).join('')}</div>`; };
   const sec = (id, title, sub, body, badge) => `<details class="rx-sec" data-sec="${id}" id="rx-${id}"${S.rxu.sec[id] ? ' open' : ''}><summary><span class="rx-st">${title}${badge || ''}</span><small>${sub}</small></summary><div class="rx-sb">${body}</div></details>`;
 
-  const DEPTS = ['Hematology', 'Biochemistry', 'Clinical Pathology', 'Microbiology', 'Serology', 'Immunology', 'Coagulation', 'Endocrinology', 'Blood Bank', 'Andrology', 'Histopathology', 'Molecular Biology'];
+  const DEPTS = ['Hematology', 'Biochemistry', 'Clinical Pathology', 'Microbiology', 'Serology', 'Immunology', 'Coagulation', 'Endocrinology', 'Blood Bank', 'Andrology', 'Histopathology', 'Molecular Biology', 'Virology', 'Tumor Marker'];
   const STATUS = ['Completed', 'Preliminary', 'Pending verification', 'Amended', 'Corrected'];
   const PST = ['OPD', 'IPD', 'Emergency', 'ICU', 'Day care', 'Home collection', 'Referred sample'];
   const POPULAR = ['cbc', 'urme', 'lipid', 'lft', 'rft', 'glupp', 'hba1c', 'thyroid', 'lyte', 'vit', 'esr', 'srme', 'crp', 'dengue', 'widal', 'viral'];
@@ -92,7 +92,7 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
     else if (cat === 'all') ps = R.PROF;
     else ps = R.PROF.filter(p => p.cat === cat);
     let h = ps.map(p => {
-      const psec = R.pageSec(pg), on = R.hasProfile(pg, p.id), okSp = !pg.sp || !units || p.acc.includes(pg.sp), okSec = !psec || R.secOf(p) === psec, ok = okSp && okSec;
+      const psec = R.pageSec(pg), on = R.hasProfile(pg, p.id), okSp = !pg.sp || !units || p.acc.includes(pg.sp), okSec = R.secFits(psec, R.secOf(p)), ok = okSp && okSec;
       return `<button class="rx-pc${on ? ' on' : ''}${ok ? '' : ' x'}" data-ra="padd" data-id="${p.id}"><b>${E(p.n)}</b><small>${p.t.filter(t => t[0] !== '#').length} tests · ${E(p.spl || R.specLabel(p.acc[0]))}</small>${on ? '<i>✓ on this page</i>' : ok ? '' : `<i class="w">${okSec ? 'different specimen' : E(R.secOf(p)) + ' page'}</i>`}</button>`;
     }).join('');
     if (q) {
@@ -341,7 +341,7 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
     const h = pg.rows.slice().reverse().find(x => x.h && x.pid === p.id);
     if (h && psp) h.psp = psp;
     S.rxu.q = '';
-    R.auto(S.rx); R.save(); R.redraw(); hap();
+    R.fixPage(pg); R.auto(S.rx); R.save(); R.redraw(); hap();
     toast(p.n + ' added');
   };
   const doAddTest = (pg, hit) => {
@@ -351,17 +351,17 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
     if (!R.units(pg).length && (!pg.sp || pg.spAuto)) { pg.sp = row.acc[0]; pg.spAuto = 1; if (!pg.dept) pg.dept = R.secOf(hit.p); }
     pg.rows.push(row);
     S.rxu.q = '';
-    R.auto(S.rx); R.save(); R.redraw(); hap();
+    R.fixPage(pg); R.auto(S.rx); R.save(); R.redraw(); hap();
     toast(hit.t[1] + ' added');
   };
   // returns true if added right away; otherwise opens the conflict sheet
   const place = (acc, name, add, kind, id, sec) => {
     const c = S.rx, pg = R.page(), units = R.units(pg), psec = R.pageSec(pg);
-    const secOk = !psec || !sec || psec === sec, spOk = !units.length || !pg.sp || pg.sp === 'other' || acc.includes(pg.sp);
+    const secOk = R.secFits(psec, sec), spOk = !units.length || !pg.sp || pg.sp === 'other' || acc.includes(pg.sp);
     if (secOk && spOk) { add(pg, ''); return; }
-    const fits = p => (!R.pageSec(p) || !sec || R.pageSec(p) === sec) && (!R.units(p).length || !p.sp || p.sp === 'other' || acc.includes(p.sp));
+    const fits = p => R.secFits(R.pageSec(p), sec) && (!R.units(p).length || !p.sp || p.sp === 'other' || acc.includes(p.sp));
     const common = secOk ? R.commonSpec(units.map(u => u.row.acc).concat([acc])) : [], other = c.pages.findIndex((p, i) => i !== c.cur && R.units(p).length && fits(p));
-    const why = !secOk ? `<b>${E(name)}</b> is a <b>${E(sec)}</b> test, but this is a <b>${E(psec)}</b> page. Each report page carries one department only.` : `<b>${E(name)}</b> is tested on <b>${E(acc.map(a => R.specLabel(a)).join(' / '))}</b>, but this page is <b>${E(R.specLabel(pg.sp, pg.spx))}</b>. Each report page carries one specimen type only.`;
+    const why = !secOk ? `<b>${E(name)}</b> is ${/^[AEIOU]/.test(sec) ? 'an' : 'a'} <b>${E(sec)}</b> test, but this is ${/^[AEIOU]/.test(psec) ? 'an' : 'a'} <b>${E(psec)}</b> page. Each report page carries one department only.` : `<b>${E(name)}</b> is tested on <b>${E(acc.map(a => R.specLabel(a)).join(' / '))}</b>, but this page is <b>${E(R.specLabel(pg.sp, pg.spx))}</b>. Each report page carries one specimen type only.`;
     sheet(`<h3>${secOk ? 'Different specimen' : 'Different department'}</h3><p class="rx-sub">${why}</p><div class="rx-menu">
 ${common.length ? `<button data-ra="cfx" data-o="switch" data-sp="${common[0]}" data-kind="${kind}" data-id="${E(id)}">⇄ Switch page to ${E(R.specLabel(common[0]))} (accepted by every test here)</button>` : ''}
 ${other >= 0 ? `<button data-ra="cfx" data-o="page" data-pg="${other}" data-kind="${kind}" data-id="${E(id)}">→ Add to page “${E(c.pages[other].nm)}” (${E(R.specLabel(c.pages[other].sp))})</button>` : ''}
@@ -560,7 +560,7 @@ ${leg ? `<p class="rx-lb">Older single-page reports (${leg})</p>${S.rps.map((x, 
     if (R.store('rximg', S.rximg) && R.store('rxs', S.rxs)) { toast(i >= 0 ? 'Case updated' : 'Case saved'); R.audit('save report'); }
     if ($1('#ov.on')) X.cases();
   };
-  const openCase = c => { (c.pages || []).forEach(p => { p.mix = 0; }); S.rx = c; S.rx.cur = 0; S.rxsel = null; ST.set('rxsel', null); closeS(); R.auto(S.rx); R.saveNow(); R.redraw(); scrollTo(0, 0); };
+  const openCase = c => { (c.pages || []).forEach(R.fixPage); S.rx = c; S.rx.cur = 0; S.rxsel = null; ST.set('rxsel', null); closeS(); R.auto(S.rx); R.saveNow(); R.redraw(); scrollTo(0, 0); };
   X.copen = d => { const x = S.rxs[+d.i]; if (!x) return; openCase(unpack(x.c)); toast('Opened — edit, then Save to update'); };
   X.cdup = d => { const x = S.rxs[+d.i]; if (!x) return; const c = unpack(x.c); c.id = R.uid(); c.demo = 0; openCase(c); toast('Opened as a new copy'); };
   X.cdel = d => { const i = +d.i, [x] = S.rxs.splice(i, 1); R.store('rxs', S.rxs); X.cases(); toast('Case deleted', () => { S.rxs.splice(i, 0, x); R.store('rxs', S.rxs); X.cases(); }); pruneLater(); };

@@ -229,15 +229,34 @@
     pg.rows.forEach((x, i) => { if (x.acc && x.acc.length && !x.sub) o.push({ i, row: x, single: !x.h }); });
     return o;
   };
-  /* one department per page: profiles are grouped into report sections by category
-     (hormones and tumour markers are run and reported by Biochemistry) */
-  R.SECT = { Biochemistry: 'Biochemistry', Hormones: 'Biochemistry', 'Tumor markers': 'Biochemistry', Hematology: 'Hematology', Coagulation: 'Coagulation', Serology: 'Serology', 'Urine & stool': 'Clinical Pathology', Fluids: 'Clinical Pathology', Microbiology: 'Microbiology' };
+  /* one department per page: profiles are grouped into report sections by category.
+     Thyroid, hormones and vitamins → Immunology; viral markers → Virology;
+     tumour markers have their own section and may also sit on an Immunology page. */
+  R.SECT = { Biochemistry: 'Biochemistry', Hormones: 'Immunology', 'Tumor markers': 'Tumor Marker', Virology: 'Virology', Hematology: 'Hematology', Coagulation: 'Coagulation', Serology: 'Serology', 'Urine & stool': 'Clinical Pathology', Fluids: 'Clinical Pathology', Microbiology: 'Microbiology' };
   R.secOf = p => (p ? R.SECT[p.cat] || p.dept || p.cat || '' : '');
   R.rowSec = x => (x && x.pid && R.PROF_BY && R.PROF_BY[x.pid] ? R.secOf(R.PROF_BY[x.pid]) : '');
-  R.pageSec = pg => { for (const u of R.units(pg)) { const s = R.rowSec(u.row); if (s) return s; } return ''; };
+  /* sections that may share a page with a given page section */
+  const SHARE = { Immunology: ['Tumor Marker'], 'Tumor Marker': ['Immunology'] };
+  R.secFits = (pageSec, sec) => !pageSec || !sec || pageSec === sec || (SHARE[pageSec] || []).includes(sec);
+  R.pageSec = pg => {
+    const L = [...new Set(R.units(pg).map(u => R.rowSec(u.row)).filter(Boolean))];
+    // a tumour-marker page that also carries an Immunology test becomes an Immunology page
+    if (L.includes('Immunology') && L.every(s => s === 'Immunology' || s === 'Tumor Marker')) return 'Immunology';
+    return L[0] || '';
+  };
   R.conflicts = pg => {
     const sec = R.pageSec(pg), spOk = !pg.sp || pg.sp === 'other';
-    return R.units(pg).filter(u => (!spOk && !u.row.acc.includes(pg.sp)) || (sec && R.rowSec(u.row) && R.rowSec(u.row) !== sec));
+    return R.units(pg).filter(u => (!spOk && !u.row.acc.includes(pg.sp)) || !R.secFits(sec, R.rowSec(u.row)));
+  };
+  /* keep a page's department in step with its tests: turns off mixed specimens and
+     updates an automatic department name (e.g. a thyroid page saved as "Biochemistry"
+     → "Immunology"); a department the user typed themselves is left alone */
+  const AUTO_DEPT = ['', 'Biochemistry', 'Endocrinology', 'Immunology', 'Serology', 'Virology', 'Tumor Marker', 'Hematology', 'Coagulation', 'Clinical Pathology', 'Microbiology', 'Blood Bank', 'Andrology'];
+  R.fixPage = pg => {
+    if (!pg) return;
+    pg.mix = 0;
+    const s = R.pageSec(pg);
+    if (s && pg.dept !== s && AUTO_DEPT.includes(pg.dept || '') && !R.conflicts(pg).length) pg.dept = s;
   };
   /* short test name for the header box: "Free T4 (FT4)" → FT4, "TSH (3rd generation)" → TSH */
   R.shortName = n => {
@@ -293,7 +312,7 @@
   };
   /* find (or create) a page whose specimen suits `acc` */
   R.pageFor = (c, acc, exceptIdx, nm, sec) => {
-    let k = c.pages.findIndex((p, i) => i !== exceptIdx && p.sp && acc.includes(p.sp) && (!sec || !R.pageSec(p) || R.pageSec(p) === sec));
+    let k = c.pages.findIndex((p, i) => i !== exceptIdx && p.sp && acc.includes(p.sp) && R.secFits(R.pageSec(p), sec));
     if (k < 0) {
       const p = R.newPage(nm || sec || 'Page ' + (c.pages.length + 1));
       p.sp = acc[0];
@@ -499,7 +518,7 @@
     if (!S.rx) {
       const c = ST.get('rx', null);
       S.rx = c && c.v === 2 && c.pages && c.pages.length ? c : R.buildDemo();
-      S.rx.pages.forEach(p => { p.mix = 0; });
+      S.rx.pages.forEach(R.fixPage);
     }
     // one-time: switch off auto interpretation on pages holding CBC / urine / stool routine panels
     if (!S.rx.m3) {

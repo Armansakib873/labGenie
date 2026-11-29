@@ -1,4 +1,4 @@
-const CACHE_NAME = 'labgenie-v26.0';
+const CACHE_NAME = 'labgenie-v27.0';
 
 const urlsToCache = [
   './',

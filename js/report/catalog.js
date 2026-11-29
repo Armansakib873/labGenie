@@ -379,6 +379,40 @@
       ['ca199', 'CA 19-9', 'U/mL', '< 37', '11'],
       ['ca153', 'CA 15-3', 'U/mL', '< 25', '9']
     ], { note: 'Tumor markers are for monitoring, not screening; values differ between assay methods.' }),
+    P('tm-gi', 'GI Tumor Marker Panel', 'Tumor markers', 'Immunology', ['serum'], CLIA, [
+      ['cea', 'CEA', 'ng/mL', '< 5.0', '1.8'],
+      ['ca199', 'CA 19-9', 'U/mL', '< 37', '11'],
+      ['ca724', 'CA 72-4', 'U/mL', '< 6.9', '2.1'],
+      ['afp', 'AFP', 'ng/mL', '< 7.0', '3.1']
+    ], { note: 'Tumor markers are for monitoring, not screening; values differ between assay methods.' }),
+    P('tm-ov', 'Ovarian Tumor Markers (CA 125, HE4)', 'Tumor markers', 'Immunology', ['serum'], CLIA, [
+      ['ca125', 'CA 125', 'U/mL', '< 35', '14'],
+      ['he4', 'HE4', 'pmol/L', 'Premenopausal < 70 | Postmenopausal < 140', '45']
+    ], { sex: 'f', note: 'CA 125 rises in endometriosis, pregnancy, menstruation and peritoneal irritation; HE4 is less affected by benign disease but rises in renal impairment.' }),
+    P('tm-br', 'Breast Tumor Markers (CA 15-3, CEA)', 'Tumor markers', 'Immunology', ['serum'], CLIA, [
+      ['ca153', 'CA 15-3', 'U/mL', '< 25', '9'],
+      ['cea', 'CEA', 'ng/mL', '< 5.0', '1.8']
+    ], { note: 'Used to monitor treatment and recurrence, not for screening or diagnosis.' }),
+    P('tm-lung', 'Lung Tumor Marker Panel', 'Tumor markers', 'Immunology', ['serum'], CLIA, [
+      ['cea', 'CEA', 'ng/mL', '< 5.0', '1.8'],
+      ['nse', 'NSE (Neuron-Specific Enolase)', 'ng/mL', '< 16.3', '9.5'],
+      ['cyfra', 'CYFRA 21-1', 'ng/mL', '< 3.3', '1.4'],
+      ['scc', 'SCC Antigen', 'ng/mL', '< 1.5', '0.8']
+    ], { note: 'Haemolysis falsely raises NSE — reject haemolysed samples. SCC is raised by skin contamination and renal failure.' }),
+    P('tm-cea', 'CEA', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['cea', 'CEA', 'ng/mL', '< 5.0', '1.8']], { note: 'Smokers may show CEA up to about 5–10 ng/mL.' }),
+    P('tm-afp', 'AFP (Alpha-Fetoprotein)', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['afp', 'AFP', 'ng/mL', '< 7.0', '3.1']], { note: 'AFP is physiologically high in pregnancy and in infants.' }),
+    P('tm-ca125', 'CA 125', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['ca125', 'CA 125', 'U/mL', '< 35', '14']], { sex: 'f' }),
+    P('tm-ca199', 'CA 19-9', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['ca199', 'CA 19-9', 'U/mL', '< 37', '11']], { note: 'Cholestasis raises CA 19-9; Lewis-antigen-negative people (about 5–10 %) do not produce it.' }),
+    P('tm-ca153', 'CA 15-3', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['ca153', 'CA 15-3', 'U/mL', '< 25', '9']]),
+    P('tm-ca724', 'CA 72-4', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['ca724', 'CA 72-4', 'U/mL', '< 6.9', '2.1']]),
+    P('tm-he4', 'HE4', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['he4', 'HE4', 'pmol/L', 'Premenopausal < 70 | Postmenopausal < 140', '45']], { sex: 'f' }),
+    P('tm-calct', 'Calcitonin', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['calct', 'Calcitonin', 'pg/mL', { m: '< 11.8', f: '< 4.8' }, '3.0']], { note: 'Marker of medullary thyroid carcinoma. Keep the sample on ice and separate promptly.' }),
+    P('tm-thg', 'Thyroglobulin (Tg)', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['thg', 'Thyroglobulin', 'ng/mL', '3.5–77', '18'], ['tgab', 'Anti-Thyroglobulin Antibody', 'IU/mL', '< 115', '20']], { note: 'After total thyroidectomy Tg should be very low. Anti-Tg antibodies can falsely lower Tg — report them together.' }),
+    P('tm-nse', 'NSE (Neuron-Specific Enolase)', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['nse', 'NSE (Neuron-Specific Enolase)', 'ng/mL', '< 16.3', '9.5']], { note: 'Haemolysis falsely raises NSE — reject haemolysed samples.' }),
+    P('tm-cyfra', 'CYFRA 21-1', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['cyfra', 'CYFRA 21-1', 'ng/mL', '< 3.3', '1.4']]),
+    P('tm-scc', 'SCC Antigen', 'Tumor markers', 'Immunology', ['serum'], CLIA, [['scc', 'SCC Antigen', 'ng/mL', '< 1.5', '0.8']], { note: 'Skin or saliva contamination falsely raises SCC.' }),
+    P('tm-cga', 'Chromogranin A', 'Tumor markers', 'Immunology', ['serum'], '(Immunoassay — method-specific range)', [['cga', 'Chromogranin A', 'ng/mL', '< 100', '45']], { note: 'Proton-pump inhibitors and renal impairment raise chromogranin A — stop PPIs before testing if possible.' }),
+    P('tm-b2m', 'β2-Microglobulin', 'Tumor markers', 'Immunology', ['serum'], '(Immunoturbidimetric assay)', [['b2m', 'β2-Microglobulin', 'mg/L', '0.8–2.2', '1.6']], { note: 'Raised in myeloma / lymphoma and in renal impairment.' }),
 
     /* ================= URINE & STOOL ================= */
     P('urme', 'Urine R/M/E', 'Urine & stool', 'Clinical Pathology', URINE, '(Physical · reagent strip · microscopy of centrifuged deposit)', [
@@ -442,17 +476,19 @@
       ['wah', 'S. Paratyphi "AH"', 'titre', '< 1:160', '1:20', { o: 'titre' }],
       ['wbh', 'S. Paratyphi "BH"', 'titre', '< 1:160', '1:20', { o: 'titre' }]
     ], { note: 'A single Widal result has limited value; a four-fold rise in paired sera or blood culture is confirmatory.' }),
-    P('dengue', 'Dengue Profile (NS1, IgM, IgG)', 'Serology', 'Serology', ['serum'], '(Immunochromatographic rapid test)', [
+    P('dengue', 'Dengue Profile (NS1, IgM, IgG)', 'Virology', 'Virology', ['serum'], '(Immunochromatographic rapid test)', [
       ['dns1', 'Dengue NS1 Antigen', '', 'Negative', 'Negative', { o: 'posneg' }],
       ['digm', 'Dengue IgM Antibody', '', 'Negative', 'Negative', { o: 'posneg' }],
       ['digg', 'Dengue IgG Antibody', '', 'Negative', 'Negative', { o: 'posneg' }]
     ]),
-    P('viral', 'Viral Markers (HBsAg, HCV, HIV, VDRL)', 'Serology', 'Serology', ['serum'], '(Rapid / ELISA method)', [
+    P('viral', 'Viral Markers (HBsAg, Anti-HCV, HIV)', 'Virology', 'Virology', ['serum'], '(Rapid / ELISA method)', [
       ['hbsag', 'HBsAg', '', 'Non-reactive', 'Non-reactive', { o: 'react' }],
       ['hcv', 'Anti-HCV Antibody', '', 'Non-reactive', 'Non-reactive', { o: 'react' }],
-      ['hiv', 'HIV I & II Antibody', '', 'Non-reactive', 'Non-reactive', { o: 'react' }],
-      ['vdrl', 'VDRL / RPR', '', 'Non-reactive', 'Non-reactive', { o: 'react' }]
+      ['hiv', 'HIV I & II Antibody', '', 'Non-reactive', 'Non-reactive', { o: 'react' }]
     ], { note: 'Reactive screening results must be confirmed by a supplementary test before reporting a diagnosis.' }),
+    P('hbsag', 'HBsAg', 'Virology', 'Virology', ['serum'], '(Rapid / ELISA method)', [['hbsag', 'HBsAg', '', 'Non-reactive', 'Non-reactive', { o: 'react' }]], { note: 'A reactive HBsAg screen should be confirmed (neutralisation / repeat) before reporting.' }),
+    P('hcv', 'Anti-HCV', 'Virology', 'Virology', ['serum'], '(Rapid / ELISA method)', [['hcv', 'Anti-HCV Antibody', '', 'Non-reactive', 'Non-reactive', { o: 'react' }]], { note: 'Anti-HCV shows past or current infection; HCV RNA confirms active infection.' }),
+    P('vdrl', 'VDRL / RPR', 'Serology', 'Serology', ['serum'], '(Flocculation test)', [['vdrl', 'VDRL / RPR', '', 'Non-reactive', 'Non-reactive', { o: 'react' }]], { note: 'Reactive results need a treponemal confirmatory test (TPHA / TPPA).' }),
     P('rheum', 'RA Factor, ASO & CRP', 'Serology', 'Immunology', ['serum'], '(Latex agglutination / turbidimetry)', [
       ['raf', 'RA Factor', 'IU/mL', '< 20', '8'],
       ['aso', 'ASO Titre', 'IU/mL', '< 200', '120'],
@@ -521,7 +557,7 @@
     ])
   ];
   R.PROF_BY = Object.fromEntries(R.PROF.map(p => [p.id, p]));
-  R.CATS = ['Hematology', 'Coagulation', 'Biochemistry', 'Hormones', 'Tumor markers', 'Urine & stool', 'Serology', 'Fluids', 'Microbiology'];
+  R.CATS = ['Hematology', 'Coagulation', 'Biochemistry', 'Hormones', 'Tumor markers', 'Virology', 'Serology', 'Urine & stool', 'Fluids', 'Microbiology'];
 
   /* ---------- flat test index (for single-test search + name → key lookup) ---------- */
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
