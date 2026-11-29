@@ -6,12 +6,18 @@
    ===================================================================== */
 (function () {
   'use strict';
-  const V = '22';
+  const V = '28b';
   const FILES = ['tests', 'tests2a', 'tests2b', 'handling', 'methods', 'visuals', 'guides', 'atlas-haem', 'bloodbank', 'learn', 'micro', 'sop'];
   const G = (window.SOPG = window.SOPG || {});
-  let p = null;
-  const one = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/sop/${f}.js?v=${V}`; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + f)); document.head.appendChild(s); });
-  G.load = () => p || (p = FILES.reduce((c, f) => c.then(() => one(f)), Promise.resolve()).then(() => { G.ready = 1; }).catch(e => { p = null; throw e; }));
+  /* specialised / send-out tests: not needed for the first screen, so they load
+     in the background once the guidebook is showing (or at once if one is opened) */
+  const MORE = ['tests3a', 'tests3b'];
+  let p = null, pm = null;
+  // all files download in parallel; async=false keeps them executing in list order
+  const one = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/sop/${f}.js?v=${V}`; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + f)); document.head.appendChild(s); });
+  const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 600));
+  G.loadMore = () => pm || (pm = (p || G.load()).then(() => Promise.all(MORE.map(one))).then(() => { G.moreReady = 1; G.onMore && G.onMore(); }).catch(e => { pm = null; throw e; }));
+  G.load = () => p || (p = Promise.all(FILES.map(one)).then(() => { G.ready = 1; idle(() => G.loadMore().catch(() => {})); }).catch(e => { p = null; throw e; }));
 
   /* author credit (guidebook footer, About, quiz card) */
   G.AUTH = { n: 'Md Arman Hossen', r: 'Medical Technologist (Laboratory)', e: 'armanhossen873@gmail.com' };

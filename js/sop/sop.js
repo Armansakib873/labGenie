@@ -27,10 +27,13 @@
 
   /* ---------------- search index ---------------- */
   const flat = o => (o == null ? '' : typeof o === 'string' ? o : Array.isArray(o) ? o.map(flat).join(' ') : typeof o === 'object' ? Object.values(o).map(flat).join(' ') : String(o));
+  const idxT = t => ({ k: 't:' + t.id, t, name: t.n.toLowerCase(), aka: (t.aka || '').toLowerCase(), all: (flat(t) + ' ' + flat((G.METHODS || {})[t.id])).toLowerCase() });
   const IDX = [
-    ...G.TESTS.map(t => ({ k: 't:' + t.id, t, name: t.n.toLowerCase(), aka: (t.aka || '').toLowerCase(), all: (flat(t) + ' ' + flat((G.METHODS || {})[t.id])).toLowerCase() })),
+    ...G.TESTS.map(idxT),
     ...G.GUIDES.map(g => ({ k: 'g:' + g.id, g, name: g.n.toLowerCase(), aka: (g.aka || '').toLowerCase(), all: flat(g).toLowerCase() }))
   ];
+  /* tests that arrive later (background chunk) join the index */
+  const idxSync = () => { const have = new Set(IDX.map(x => x.k)); G.TESTS.forEach(t => { if (!have.has('t:' + t.id)) IDX.push(idxT(t)); }); };
   const search = q => {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!w.length) return [];
@@ -303,12 +306,23 @@ ${g.sec.map((s, k) => sec('§', E(s.h), block(s), k < 3 || g.sec.length <= 4)).j
     if (r) {
       const key = r.k + ':' + r.id, item = r.k === 't' ? T(r.id) : GD(r.id);
       if (item) { rec = [key, ...rec.filter(x => x !== key)].slice(0, 8); ST2.set('sopr', rec); return r.k === 't' ? testView(item) : guideView(item); }
+      // a test from the background chunk opened before it arrived → wait for it
+      if (r.k === 't' && !G.moreReady && G.loadMore) { G.loadMore(); return '<div class="sp" id="sp"><div class="sk sk-hero"></div>' + '<div class="sk sk-card"></div>'.repeat(4) + '</div>'; }
     }
     return home();
   };
   window.VW = window.VW || {};
   VW.sop = G.view;
   const redraw = () => { const el = $1('#sp'); if (!el) return; const y = scrollY; el.outerHTML = G.view(); scrollTo(0, y); };
+  /* background test chunk arrived: refresh quietly (keep the search box and its caret if in use) */
+  G.onMore = () => {
+    idxSync();
+    if (!/^#sop/.test(location.hash) || !$1('#sp')) return;
+    const r = route(), q = $1('#spq');
+    if (r) { if ($1('#sp .sk') && typeof render === 'function') render(); return; } // only a waiting skeleton needs it
+    if (q && document.activeElement === q) { const l = $1('#spl'); if (l) l.innerHTML = listBody(); return; }
+    redraw();
+  };
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-sa]');
