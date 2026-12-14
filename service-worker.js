@@ -1,4 +1,4 @@
-const CACHE_NAME = 'labgenie-v30.0';
+const CACHE_NAME = 'labgenie-v30.1';
 // web fonts live in their own cache so they survive app updates
 const FONT_CACHE = 'labgenie-fonts-v1';
 
@@ -22,6 +22,7 @@ const urlsToCache = [
   './js/sop/atlas-haem.js',
   './js/sop/bloodbank.js',
   './js/sop/bloodbank2.js',
+  './js/sop/microbiology.js',
   './js/sop/learn.js',
   './js/sop/tests3a.js',
   './js/sop/tests3b.js',

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const V = '29b';
-  const FILES = ['tests', 'tests2a', 'tests2b', 'handling', 'methods', 'visuals', 'guides', 'atlas-haem', 'bloodbank', 'bloodbank2', 'learn', 'sop'];
+  const FILES = ['tests', 'tests2a', 'tests2b', 'handling', 'methods', 'visuals', 'guides', 'atlas-haem', 'bloodbank', 'bloodbank2', 'learn', 'microbiology', 'sop'];
   const G = (window.SOPG = window.SOPG || {});
   /* specialised / send-out tests: not needed for the first screen, so they load
      in the background once the guidebook is showing (or at once if one is opened) */
