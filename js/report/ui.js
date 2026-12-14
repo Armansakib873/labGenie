@@ -230,7 +230,8 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
     if (a === 'L') ST.set('lab', S.lab);
     if (a === 'pt') {
       if (/^(cd|rd|deliv|ivl)$/.test(k)) times(k);
-      if (k === 'sx' || k === 'age') { R.auto(S.rx); structural = 1; }
+      if (k === 'sx') { R.auto(S.rx); structural = 1; }
+      if (k === 'age') { R.auto(S.rx); live(); } // update in place: a redraw here would drop focus on every keystroke
       if (k === 'p') { const h = $1('#rx-hn'); if (h) h.textContent = v || 'New patient'; }
     }
     if (a === 'pg') {
