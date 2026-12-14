@@ -99,15 +99,24 @@
 
   /* ---------------- reference ranges & flags ---------------- */
   R.sexOf = c => (/^f/i.test(c.pt.sx) ? 'f' : /^m/i.test(c.pt.sx) ? 'm' : '');
-  R.ref = (row, sx) => {
+  const refBase = (row, sx) => {
     if (row.gm || !row.gs) return row.g || '';
     if (sx === 'm') return row.gs.m;
     if (sx === 'f') return row.gs.f;
     return 'M: ' + row.gs.m + ' | F: ' + row.gs.f;
   };
+  // a catalogue range is converted when the row's unit is changed; a range the user typed is left alone
+  R.ref = (row, sx) => {
+    const g = refBase(row, sx), q = !row.gm && g && R.conv(row);
+    return q ? g.replace(/\d+(?:\.\d+)?/g, n => String(+q.from(+n).toPrecision(3))) : g;
+  };
+  // range as printed: an adult range on a child's report is labelled as such
+  R.refP = (row, sx) => { const g = R.ref(row, sx); return row.ad && g ? 'Adult: ' + g : g; };
   // numeric value of a result ("8–10" → 10, "< 0.5" → 0.5)
   R.val = s => {
-    s = String(s == null ? '' : s).trim().replace(/,/g, '.');
+    s = String(s == null ? '' : s).trim();
+    // 8,000 · 250,000 · 2,50,000 are thousands separators; any other comma is a decimal comma
+    s = /^[<>≤≥]?\s*[1-9]\d{0,2}(,\d{2,3})*,\d{3}$/.test(s) ? s.replace(/,/g, '') : s.replace(/,/g, '.');
     if (!s) return null;
     let m = s.match(/^(-?\d*\.?\d+)\s*(?:–|—|-|to)\s*(-?\d*\.?\d+)$/);
     if (m) return +m[2];
@@ -140,14 +149,15 @@
       return { f: '', c: 0 };
     }
     let c = 0;
-    if (row.c) { if (row.c[0] != null && v < row.c[0]) c = 1; if (row.c[1] != null && v > row.c[1]) c = 1; }
-    const l = R.lim(ref);
+    const cv = R.toBase(row, v);
+    if (row.c) { if (row.c[0] != null && cv < row.c[0]) c = 1; if (row.c[1] != null && cv > row.c[1]) c = 1; }
+    const l = row.ad ? null : R.lim(ref); // adult range, child patient: no H/L flag (critical limits still apply)
     let f = '';
     if (l) {
       if (l.lo != null && v < l.lo) f = 'L';
       else if (l.hi != null && (l.hiX ? v >= l.hi : v > l.hi)) f = 'H';
     }
-    if (c && !f) f = row.c[0] != null && v < row.c[0] ? 'L' : 'H';
+    if (c && !f) f = row.c[0] != null && cv < row.c[0] ? 'L' : 'H';
     return { f, c };
   };
 
@@ -197,14 +207,41 @@
     fpsar: [v => v('fpsa') / v('psa') * 100, 1],
     stsc: [v => v('sconc') * v('svol'), 1]
   };
+  /* the formulas below expect each test's usual unit; a result typed in another known unit is converted.
+     Each entry: how many of the usual unit equal 1 of the typed unit. */
+  const mdl = f => ({ 'mmol/l': f, 'mg/l': 0.1, 'g/l': 100, 'g/dl': 1000 });
+  const CRE = Object.assign(mdl(1000 / 88.4), { 'umol/l': 1 / 88.4 }), CHO = mdl(38.67), GDL = { 'g/l': 0.1 }, IRON = { 'umol/l': 1 / 0.1791, 'ug/l': 0.1, 'mg/l': 100 }, BIL = { 'umol/l': 1 / 17.1, 'mg/l': 0.1 };
+  const UNIT = { cr: CRE, ucr: CRE, urea: mdl(1 / 0.1665), bun: { 'mmol/l': 1 / 0.357 }, fbs: mdl(18.016), tc: CHO, hdl: CHO, ldl: CHO, tg: mdl(88.57), tp: GDL, alb: GDL, calb: GDL, hb: { 'g/l': 0.1, 'mmol/l': 1.611 }, ca: { 'mmol/l': 4.008, 'meq/l': 2.004, 'mg/l': 0.1 }, tbil: BIL, dbil: BIL, fe: IRON, tibc: IRON, ualb: { 'mg/dl': 10, 'g/l': 1000 }, uprot: { 'mg/l': 0.1, 'ug/ml': 0.1, 'g/l': 100, 'g/dl': 1000 }, uvol: { l: 1000 }, ins: { 'pmol/l': 1 / 6 } };
+  ['rbs', 'ppbs', 'og1', 'og2'].forEach(k => (UNIT[k] = UNIT.fbs));
+  ['vldl', 'nhdl'].forEach(k => (UNIT[k] = CHO));
+  UNIT.ibil = BIL; UNIT.glob = GDL; UNIT.cca = UNIT.ca; UNIT.uibc = IRON; UNIT.eag = UNIT.fbs;
+  const CNT = {}, LAKH = {};
+  ['ul', 'cumm', 'cmm', 'mm3', 'mm³'].forEach(x => { ['/', 'cells/', 'cell/', ''].forEach(p => (CNT[p + x] = 0.001)); ['lakh/', 'lakhs/', 'lac/', 'lacs/'].forEach(p => (LAKH[p + x] = 100)); });
+  ['wbc', 'anc', 'alc', 'amc', 'aec'].forEach(k => (UNIT[k] = CNT));
+  UNIT.plt = Object.assign({ lakh: 100, lac: 100 }, LAKH, CNT);
+  const unitOf = row => String(row.u || '').toLowerCase().replace(/[µμ]/g, 'u').replace(/\s+/g, '');
+  R.conv = row => {
+    const k = R.keyOf(row), u = unitOf(row);
+    if (k === 'a1c' && u === 'mmol/mol') return { to: x => x / 10.929 + 2.15, from: x => (x - 2.15) * 10.929 };
+    const m = (UNIT[k] || {})[u];
+    return m ? { to: x => x * m, from: x => x / m } : null;
+  };
+  R.toBase = (row, x) => { const q = R.conv(row); return q ? +q.to(x).toPrecision(5) : x; };
   // value lookup: same page first, then any page of the case
   R.getter = (c, pg) => key => {
     const find = rows => rows.find(z => !z.h && !z.sub && R.keyOf(z) === key && R.val(z.r) != null);
     let y = find(pg.rows);
     if (!y) for (const p of c.pages) { if (p !== pg && (y = find(p.rows))) break; }
-    return y ? R.val(y.r) : NaN;
+    return y ? R.toBase(y, R.val(y.r)) : NaN;
   };
+  /* tests whose normal range changes with age: on a patient under 18 the catalogue (adult) range must not
+     decide a flag or a comment. Typing the laboratory's own child range in the row (gm) switches both back on. */
+  const AGED = new Set(('hb hct rbc mcv mch mchc rdw wbc neu lym mon eos bas anc alc amc aec ret esr alp alp2 ggt ast alt ldh cpk ckmb cr egfr ccl bcr urea bun ua phos ca cca tbil dbil ibil ' +
+    'tp alb calb glob agr k hco3 tc tg hdl ldl vldl nhdl tchdl ldlhdl fe tibc uibc tsat ferr tsh ft3 ft4 tt3 tt4 fsh lh prl e2 prog testo ftesto amh cort pth afp psa fpsa fpsar ins homa bnp amy lip aso u24 pt aptt').split(' '));
+  R.isChild = c => R.ageY(c.pt.age) < 18;
   R.auto = c => {
+    const kid = R.isChild(c);
+    c.pages.forEach(pg => pg.rows.forEach(row => { if (!row.h && !row.sub) row.ad = kid && !row.gm && AGED.has(R.keyOf(row)) ? 1 : 0; }));
     const x = { age: R.ageY(c.pt.age), sx: R.sexOf(c) };
     for (let pass = 0; pass < 2; pass++)
       c.pages.forEach(pg => {
@@ -215,7 +252,8 @@
           if (!rule) return;
           let o;
           try { o = nz(rule[0](v, x)); } catch (_) { o = NaN; }
-          row.r = isFinite(o) ? (+o).toFixed(rule[1]) : '';
+          const q = R.conv(row);
+          row.r = isFinite(o) ? (q ? String(+q.from(+o).toPrecision(4)) : (+o).toFixed(rule[1])) : '';
         });
       });
     c.pages.forEach(pg => { if (pg.acm && !pg.cmMan) pg.cm = R.comment(c, pg); });
@@ -338,6 +376,8 @@
     const out = [], sx = R.sexOf(c), add = (lv, pg, msg, act) => out.push({ lv, pg, msg, act });
     if (!c.pt.p) add('warn', -1, 'Patient name is empty.');
     if (!c.pt.pid && !c.pt.lno) add('warn', -1, 'Add a patient ID or lab number (used for the barcode).');
+    const kids = [...new Set([].concat(...c.pages.map(p => p.rows)).filter(x => x.ad && !x.off && String(x.r).trim() && R.ref(x, sx)).map(x => x.n))];
+    if (kids.length) add('warn', -1, `Patient is under 18: ${kids.slice(0, 4).join(', ')}${kids.length > 4 ? ` and ${kids.length - 4} more` : ''} ${kids.length > 1 ? 'have' : 'has'} an adult reference range. H/L flags and comments are off for ${kids.length > 1 ? 'them' : 'it'}. Type your laboratory’s child range in the Reference box to turn them on.`);
     if (!sx) add('info', -1, 'Gender not set — sex-specific reference ranges show both M and F values.');
     c.pages.forEach((pg, pi) => {
       const v = R.getter({ pages: [pg] }, pg), ok = x => !isNaN(x);
@@ -371,22 +411,26 @@
 
   /* ---------------- interpretive comment ---------------- */
   R.comment = (c, pg) => {
-    const v = R.getter({ pages: [pg] }, pg), ok = x => !isNaN(x), sx = R.sexOf(c), fem = sx === 'f', L = [];
+    const raw = R.getter({ pages: [pg] }, pg), ok = x => !isNaN(x), sx = R.sexOf(c), fem = sx === 'f', L = [];
+    const rowOf = k => pg.rows.find(x => !x.h && !x.sub && R.keyOf(x) === k && R.val(x.r) != null);
+    const v = k => { const x = rowOf(k); return x && x.ad ? NaN : raw(k); };
+    const own = (k, d, side) => { const x = rowOf(k), l = x && x.gm && R.lim(R.ref(x, sx)); return !l ? d : l[side] == null ? (side === 'lo' ? -Infinity : Infinity) : R.toBase(x, l[side]); };
+    const lo = (k, d) => own(k, d, 'lo'), hi = (k, d) => own(k, d, 'hi');
     const has = k => pg.rows.some(x => !x.h && R.keyOf(x) === k && String(x.r).trim() !== '');
     const val = k => { const r = pg.rows.find(x => !x.h && R.keyOf(x) === k); return r ? String(r.r).trim() : ''; };
     const pos = k => /^(positive|reactive|weakly)/i.test(val(k));
     // CBC
     const hb = v('hb'), mcv = v('mcv'), mchc = v('mchc'), wbc = v('wbc'), plt = v('plt');
-    if (ok(hb) && hb < (fem ? 12 : 13)) {
-      const t = ok(mcv) ? (mcv < 83 ? 'microcytic' : mcv > 101 ? 'macrocytic' : 'normocytic') : '';
-      const h = ok(mchc) ? (mchc < 31.5 ? ' hypochromic' : ' normochromic') : '';
+    if (ok(hb) && hb < lo('hb', fem ? 12 : 13)) {
+      const t = ok(mcv) ? (mcv < lo('mcv', 83) ? 'microcytic' : mcv > hi('mcv', 101) ? 'macrocytic' : 'normocytic') : '';
+      const h = ok(mchc) ? (mchc < lo('mchc', 31.5) ? ' hypochromic' : ' normochromic') : '';
       L.push(`${(t + h).trim() ? (t + h).trim().replace(/^./, s => s.toUpperCase()) + ' anaemia' : 'Anaemia'} (Hb ${hb} g/dL)${t === 'microcytic' ? ' — consider iron studies' : t === 'macrocytic' ? ' — consider vitamin B12 / folate' : ''}.`);
     }
-    if (ok(wbc)) { if (wbc > 10) L.push(`Leucocytosis (WBC ${wbc} ×10³/µL)${ok(v('neu')) && v('neu') > 80 ? ' with neutrophilia' : ''}.`); else if (wbc < 4) L.push(`Leucopenia (WBC ${wbc} ×10³/µL).`); }
-    if (ok(v('eos')) && v('eos') > 6) L.push('Eosinophilia.');
-    if (ok(v('lym')) && v('lym') > 40 && !(ok(wbc) && wbc < 4)) L.push('Relative lymphocytosis.');
-    if (ok(plt)) { if (plt < 150) L.push(`Thrombocytopenia (${plt} ×10³/µL)${plt < 50 ? ' — confirm on smear, exclude clumping' : ''}.`); else if (plt > 450) L.push('Thrombocytosis.'); }
-    if (ok(v('esr')) && v('esr') > (fem ? 20 : 15)) L.push(`Raised ESR (${v('esr')} mm/hr) — non-specific marker of inflammation.`);
+    if (ok(wbc)) { if (wbc > hi('wbc', 10)) L.push(`Leucocytosis (WBC ${wbc} ×10³/µL)${ok(v('neu')) && v('neu') > hi('neu', 80) ? ' with neutrophilia' : ''}.`); else if (wbc < lo('wbc', 4)) L.push(`Leucopenia (WBC ${wbc} ×10³/µL).`); }
+    if (ok(v('eos')) && v('eos') > hi('eos', 6)) L.push('Eosinophilia.');
+    if (ok(v('lym')) && v('lym') > hi('lym', 40) && !(ok(wbc) && wbc < lo('wbc', 4))) L.push('Relative lymphocytosis.');
+    if (ok(plt)) { if (plt < lo('plt', 150)) L.push(`Thrombocytopenia (${plt} ×10³/µL)${plt < 50 ? ' — confirm on smear, exclude clumping' : ''}.`); else if (plt > hi('plt', 450)) L.push('Thrombocytosis.'); }
+    if (ok(v('esr')) && v('esr') > hi('esr', fem ? 20 : 15)) L.push(`Raised ESR (${v('esr')} mm/hr) — non-specific marker of inflammation.`);
     // glucose / diabetes
     const fbs = v('fbs'), pp = ok(v('ppbs')) ? v('ppbs') : v('og2'), a1c = v('a1c');
     if (ok(fbs)) { if (fbs >= 126) L.push(`Fasting glucose ${fbs} mg/dL is in the diabetic range (≥ 126; confirm on repeat).`); else if (fbs >= 100) L.push(`Impaired fasting glucose (${fbs} mg/dL).`); else if (fbs < 70) L.push(`Low fasting glucose (${fbs} mg/dL).`); }
@@ -404,45 +448,45 @@
     }
     // liver
     const alt = v('alt'), ast = v('ast'), alp = v('alp'), ggt = v('ggt'), tb = v('tbil');
-    const altU = fem ? 35 : 50;
+    const altU = hi('alt', fem ? 35 : 50);
     if (ok(alt) && alt > 3 * altU) L.push(`ALT more than 3× upper limit — hepatocellular pattern of injury${ok(ast) && ast / alt > 2 ? '; AST/ALT > 2' : ''}.`);
     else if (ok(alt) && alt > altU) L.push('Mildly raised ALT.');
-    if (ok(alp) && alp > 120 && ok(ggt) && ggt > (fem ? 38 : 55)) L.push('Raised ALP with raised GGT — cholestatic pattern.');
-    if (ok(tb) && tb > 1.2) L.push(`Hyperbilirubinaemia (${tb} mg/dL)${ok(v('dbil')) ? (v('dbil') / tb > 0.5 ? ', predominantly conjugated' : ', predominantly unconjugated') : ''}.`);
+    if (ok(alp) && alp > hi('alp', 120) && ok(ggt) && ggt > hi('ggt', fem ? 38 : 55)) L.push('Raised ALP with raised GGT — cholestatic pattern.');
+    if (ok(tb) && tb > hi('tbil', 1.2)) L.push(`Hyperbilirubinaemia (${tb} mg/dL)${ok(v('dbil')) ? (v('dbil') / tb > 0.5 ? ', predominantly conjugated' : ', predominantly unconjugated') : ''}.`);
     // kidney
     const eg = v('egfr');
     if (ok(eg)) L.push(`eGFR ${eg} mL/min/1.73m²: ${eg >= 90 ? 'G1 (normal or high)' : eg >= 60 ? 'G2 (mildly decreased)' : eg >= 45 ? 'G3a (mildly to moderately decreased)' : eg >= 30 ? 'G3b (moderately to severely decreased)' : eg >= 15 ? 'G4 (severely decreased)' : 'G5 (kidney failure)'}.`);
-    else if (has('cr') && pg.rows.some(x => R.keyOf(x) === 'egfr')) L.push('eGFR not calculated — enter patient age (adult) and gender.');
+    else if (has('cr') && !R.isChild(c) && pg.rows.some(x => R.keyOf(x) === 'egfr')) L.push('eGFR not calculated — enter patient age (adult) and gender.');
     const acr = v('acr');
     if (ok(acr)) L.push(`ACR ${acr} mg/g: ${acr < 30 ? 'normal to mildly increased (A1)' : acr <= 300 ? 'moderately increased albuminuria (A2)' : 'severely increased albuminuria (A3)'}.`);
     const ccl = v('ccl');
     if (ok(ccl)) L.push(`Creatinine clearance ${ccl} mL/min${ccl < 60 ? ' — reduced' : ''}.`);
-    if (ok(v('ua')) && v('ua') > (fem ? 6 : 7.2)) L.push('Hyperuricaemia.');
+    if (ok(v('ua')) && v('ua') > hi('ua', fem ? 6 : 7.2)) L.push('Hyperuricaemia.');
     // electrolytes
     const na = v('na'), k = v('k');
-    if (ok(na)) { if (na < 136) L.push(`Hyponatraemia (${na} mmol/L).`); else if (na > 145) L.push(`Hypernatraemia (${na} mmol/L).`); }
-    if (ok(k)) { if (k < 3.5) L.push(`Hypokalaemia (${k} mmol/L).`); else if (k > 5.1) L.push(`Hyperkalaemia (${k} mmol/L) — exclude haemolysis.`); }
+    if (ok(na)) { if (na < lo('na', 136)) L.push(`Hyponatraemia (${na} mmol/L).`); else if (na > hi('na', 145)) L.push(`Hypernatraemia (${na} mmol/L).`); }
+    if (ok(k)) { if (k < lo('k', 3.5)) L.push(`Hypokalaemia (${k} mmol/L).`); else if (k > hi('k', 5.1)) L.push(`Hyperkalaemia (${k} mmol/L) — exclude haemolysis.`); }
     const cca = v('cca');
-    if (ok(cca)) { if (cca < 8.6) L.push(`Hypocalcaemia (corrected Ca ${cca} mg/dL).`); else if (cca > 10.2) L.push(`Hypercalcaemia (corrected Ca ${cca} mg/dL).`); }
+    if (ok(cca)) { if (cca < lo('cca', 8.6)) L.push(`Hypocalcaemia (corrected Ca ${cca} mg/dL).`); else if (cca > hi('cca', 10.2)) L.push(`Hypercalcaemia (corrected Ca ${cca} mg/dL).`); }
     // coagulation
     const inr = v('inr');
-    if (ok(inr) && inr > 1.2) L.push(`INR ${inr} is prolonged — correlate with anticoagulant therapy, liver disease or vitamin K status.`);
+    if (ok(inr) && inr > hi('inr', 1.2)) L.push(`INR ${inr} is prolonged — correlate with anticoagulant therapy, liver disease or vitamin K status.`);
     // iron
     const ts = v('tsat'), fer = v('ferr');
-    if (ok(ts) && ts < 20 && ok(fer) && fer < (fem ? 13 : 30)) L.push('Low transferrin saturation with low ferritin — consistent with iron deficiency.');
-    else if (ok(ts) && ts < 20) L.push(`Low transferrin saturation (${ts}%).`);
-    else if (ok(ts) && ts > 50) L.push(`Raised transferrin saturation (${ts}%) — consider iron overload.`);
+    if (ok(ts) && ts < lo('tsat', 20) && ok(fer) && fer < lo('ferr', fem ? 13 : 30)) L.push('Low transferrin saturation with low ferritin — consistent with iron deficiency.');
+    else if (ok(ts) && ts < lo('tsat', 20)) L.push(`Low transferrin saturation (${ts}%).`);
+    else if (ok(ts) && ts > hi('tsat', 50)) L.push(`Raised transferrin saturation (${ts}%) — consider iron overload.`);
     // thyroid
     const tsh = v('tsh'), ft4 = ok(v('ft4')) ? v('ft4') : NaN, ft3 = v('ft3');
     if (ok(tsh)) {
-      if (tsh > 4.2) L.push(ok(ft4) ? (ft4 < 0.93 ? 'Raised TSH with low FT4 — pattern of primary hypothyroidism.' : 'Raised TSH with normal FT4 — subclinical hypothyroidism; repeat in 6–8 weeks with anti-TPO.') : `Raised TSH (${tsh} µIU/mL).`);
-      else if (tsh < 0.27) L.push(ok(ft4) && (ft4 > 1.7 || (ok(ft3) && ft3 > 4.4)) ? 'Suppressed TSH with raised free hormones — pattern of hyperthyroidism.' : 'Low TSH with normal free hormones — subclinical hyperthyroidism or non-thyroidal illness.');
+      if (tsh > hi('tsh', 4.2)) L.push(ok(ft4) ? (ft4 < lo('ft4', 0.93) ? 'Raised TSH with low FT4 — pattern of primary hypothyroidism.' : 'Raised TSH with normal FT4 — subclinical hypothyroidism; repeat in 6–8 weeks with anti-TPO.') : `Raised TSH (${tsh} µIU/mL).`);
+      else if (tsh < lo('tsh', 0.27)) L.push(ok(ft4) && (ft4 > hi('ft4', 1.7) || (ok(ft3) && ft3 > hi('ft3', 4.4))) ? 'Suppressed TSH with raised free hormones — pattern of hyperthyroidism.' : 'Low TSH with normal free hormones — subclinical hyperthyroidism or non-thyroidal illness.');
     }
     if (ok(v('tpo')) && v('tpo') >= 34) L.push('Positive anti-TPO — suggests autoimmune thyroid disease.');
     // vitamins
     const vd = v('vitd');
     if (ok(vd)) L.push(`Vitamin D ${vd} ng/mL: ${vd < 20 ? 'deficient' : vd < 30 ? 'insufficient' : vd <= 100 ? 'sufficient' : 'potentially toxic'}.`);
-    if (ok(v('b12')) && v('b12') < 197) L.push('Low vitamin B12.');
+    if (ok(v('b12')) && v('b12') < lo('b12', 197)) L.push('Low vitamin B12.');
     // misc
     if (ok(v('homa')) && v('homa') >= 2.5) L.push(`HOMA-IR ${v('homa')} suggests insulin resistance.`);
     if (ok(v('psa')) && v('psa') >= 4) L.push(`Total PSA ${v('psa')} ng/mL is above 4.0 — urology correlation advised${ok(v('fpsar')) ? `; free/total ratio ${v('fpsar')}%` : ''}.`);

@@ -1,4 +1,6 @@
-const CACHE_NAME = 'labgenie-v29.0';
+const CACHE_NAME = 'labgenie-v30.0';
+// web fonts live in their own cache so they survive app updates
+const FONT_CACHE = 'labgenie-fonts-v1';
 
 const urlsToCache = [
   './',
@@ -43,14 +45,14 @@ self.addEventListener('install', event => {
   
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(urlsToCache))
-      .catch(err => console.error('Caching failed: ', err))
+      // file by file: one missing file must not leave the whole app without an offline copy
+      .then(cache => Promise.all(urlsToCache.map(u => cache.add(u).catch(err => console.error('Caching failed: ' + u, err)))))
   );
 });
 
 self.addEventListener('activate', event => {
   console.log('Service Worker activating...');
-  const whitelist = [CACHE_NAME];
+  const whitelist = [CACHE_NAME, FONT_CACHE];
   
   event.waitUntil(
     caches.keys()
@@ -90,7 +92,18 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Everything else (icons, images, fonts): cache-first.
+  // Web fonts (stylesheet and files): cache-first, so reports and e-signatures keep their look offline.
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(
+      caches.open(FONT_CACHE).then(cache => cache.match(event.request).then(hit => hit || fetch(url.href, { mode: 'cors', credentials: 'omit' }).then(res => {
+        if (res && res.status === 200) cache.put(event.request, res.clone());
+        return res;
+      })))
+    );
+    return;
+  }
+
+  // Everything else (icons, images): cache-first.
   event.respondWith(
     caches.match(event.request).then(cachedRes => {
       return cachedRes || fetch(event.request)

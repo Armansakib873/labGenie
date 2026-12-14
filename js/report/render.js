@@ -178,7 +178,7 @@
     }
     if (x.sub) return `<tr class="rq-sb"><td colspan="5">${E(x.n)}</td></tr>`;
     const f = R.flag(x, sx), ft = R.flagTxt(f, lab);
-    return `<tr class="${f.c ? 'rq-cr rq-ab' : f.f ? 'rq-ab' : ''}"><td class="rq-c1">${E(x.n)}</td><td class="rq-c2 rq-rs">${E(x.r)}</td><td class="rq-c3 rq-fl">${E(ft)}</td><td class="rq-c4">${E(x.u)}</td><td class="rq-rg">${E(R.ref(x, sx)).replace(/\s*\|\s*/g, '<br/>')}</td></tr>`;
+    return `<tr class="${f.c ? 'rq-cr rq-ab' : f.f ? 'rq-ab' : ''}"><td class="rq-c1">${E(x.n)}</td><td class="rq-c2 rq-rs">${E(x.r)}</td><td class="rq-c3 rq-fl">${E(ft)}</td><td class="rq-c4">${E(x.u)}</td><td class="rq-rg">${E(R.refP(x, sx)).replace(/\s*\|\s*/g, '<br/>')}</td></tr>`;
   };
   const sigSlot = (s, c) => {
     if (!s || !s.on) return '<div class="rq-ss"></div>';
@@ -320,7 +320,7 @@
         if (x.h) return `<tr><td colspan="5" style="padding-top:8pt;border-bottom:1pt solid #000"><b>${E(R.panelTitle(x.n)).toUpperCase()}</b>${x.mn && lab.nts ? ` <i style="font-size:8pt">${E(x.mn)}</i>` : ''}</td></tr>`;
         if (x.sub) return `<tr><td colspan="5" style="padding-top:5pt"><b><i><u>${E(x.n)}</u></i></b></td></tr>`;
         const f = R.flag(x, sx);
-        return '<tr>' + td(E(x.n), 0, '38%') + td(E(x.r), f.f) + td(E(R.flagTxt(f, lab)), 1) + td(E(x.u)) + td(E(R.ref(x, sx)).replace(/\s*\|\s*/g, '<br/>')) + '</tr>';
+        return '<tr>' + td(E(x.n), 0, '38%') + td(E(x.r), f.f) + td(E(R.flagTxt(f, lab)), 1) + td(E(x.u)) + td(E(R.refP(x, sx)).replace(/\s*\|\s*/g, '<br/>')) + '</tr>';
       }).join('');
       const th = t => `<th align="left" style="border-top:1.5pt solid #000;border-bottom:1.5pt solid #000;padding:3pt 4pt;font-size:10pt">${t}</th>`;
       const sgw = s => {
@@ -353,7 +353,7 @@ ${lab.disc ? `<p align="center" style="font-size:8pt"><i>${E(lab.disc)}</i></p>`
       R.printable(pg).forEach(x => {
         if (x.h) t += `\n${x.n.toUpperCase()}\n`;
         else if (x.sub) t += `- ${x.n}\n`;
-        else { const f = R.flagTxt(R.flag(x, sx), lab); t += `${x.n}: ${x.r} ${x.u || ''}${f ? ' [' + f + ']' : ''}${R.ref(x, sx) ? '  (ref ' + R.ref(x, sx).replace(/\s*\|\s*/g, '; ') + ')' : ''}\n`; }
+        else { const f = R.flagTxt(R.flag(x, sx), lab); t += `${x.n}: ${x.r} ${x.u || ''}${f ? ' [' + f + ']' : ''}${R.ref(x, sx) ? '  (ref ' + R.refP(x, sx).replace(/\s*\|\s*/g, '; ') + ')' : ''}\n`; }
       });
       if (pg.cm) t += `Comment: ${pg.cm}\n`;
     });

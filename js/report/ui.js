@@ -39,8 +39,9 @@
   const setP = (p, v) => { const [a, b, c] = p.split('.'), o = root(a); if (!o) return; if (c) { o[b] = o[b] || {}; o[b][c] = v; } else o[b] = v; };
   const attrV = v => E(v == null ? '' : v);
 
-  const fld = (p, l, o = {}) => `<div class="fd${o.h ? ' h' : ''}"><label>${l}</label><div class="in"><input data-x="${p}"${o.t ? ` type="${o.t}"` : ''}${o.ph ? ` placeholder="${E(o.ph)}"` : ''}${o.list ? ` list="${o.list}"` : ''}${o.im ? ` inputmode="${o.im}"` : ''} autocomplete="off" value="${attrV(getP(p))}">${o.btn || ''}</div></div>`;
-  const sel = (p, l, opts, o = {}) => { const v = String(getP(p) == null ? '' : getP(p)); return `<div class="fd${o.h ? ' h' : ''}"><label>${l}</label><select data-x="${p}">${opts.map(([k, t]) => `<option value="${E(k)}"${v === String(k) ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>`; };
+  const fid = p => 'rxf_' + p.replace(/\./g, '_');
+  const fld = (p, l, o = {}) => `<div class="fd${o.h ? ' h' : ''}"><label for="${fid(p)}">${l}</label><div class="in"><input id="${fid(p)}" data-x="${p}"${o.t ? ` type="${o.t}"` : ''}${o.ph ? ` placeholder="${E(o.ph)}"` : ''}${o.list ? ` list="${o.list}"` : ''}${o.im ? ` inputmode="${o.im}"` : ''} autocomplete="off" value="${attrV(getP(p))}">${o.btn || ''}</div></div>`;
+  const sel = (p, l, opts, o = {}) => { const v = String(getP(p) == null ? '' : getP(p)); return `<div class="fd${o.h ? ' h' : ''}"><label for="${fid(p)}">${l}</label><select id="${fid(p)}" data-x="${p}">${opts.map(([k, t]) => `<option value="${E(k)}"${v === String(k) ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>`; };
   const chk = (p, l) => `<div class="fd"><label class="ck rx-cb"><input type="checkbox" data-x="${p}"${getP(p) ? ' checked' : ''}> <span>${l}</span></label></div>`;
   const seg = (p, opts) => { const v = String(getP(p)); return `<div class="seg rx-seg">${opts.map(([k, t]) => `<button class="${v === String(k) ? 'on' : ''}" data-ra="seg" data-k="${p}" data-v="${E(k)}">${t}</button>`).join('')}</div>`; };
   const sec = (id, title, sub, body, badge) => `<details class="rx-sec" data-sec="${id}" id="rx-${id}"${S.rxu.sec[id] ? ' open' : ''}><summary><span class="rx-st">${title}${badge || ''}</span><small>${sub}</small></summary><div class="rx-sb">${body}</div></details>`;
@@ -73,7 +74,7 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
 
   const specSelect = pg => {
     const fams = [...new Set(R.SPEC.map(s => s[3]))];
-    return `<div class="fd"><label>Specimen type</label><select data-x="pg.sp"><option value="">— Select specimen —</option>${fams.map(f => `<optgroup label="${f}">${R.SPEC.filter(s => s[3] === f).map(s => `<option value="${s[0]}"${pg.sp === s[0] ? ' selected' : ''}>${E(s[1])}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
+    return `<div class="fd"><label for="rxf_pg_sp">Specimen type</label><select id="rxf_pg_sp" data-x="pg.sp"><option value="">— Select specimen —</option>${fams.map(f => `<optgroup label="${f}">${R.SPEC.filter(s => s[3] === f).map(s => `<option value="${s[0]}"${pg.sp === s[0] ? ' selected' : ''}>${E(s[1])}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
   };
   const secPage = () => {
     const pg = R.page(), cf = R.conflicts(pg), sp = R.SPEC_BY[pg.sp], u1 = R.units(pg)[0];
@@ -105,7 +106,7 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
   const picker = () => {
     const cats = [['sug', 'Suggested'], ['all', 'All']].concat(R.CATS.map(c => [c, c]));
     return `<div class="rx-cats">${cats.map(([k, l]) => `<button class="chip${S.rxu.cat === k ? ' on' : ''}" data-ra="pcat" data-k="${E(k)}">${l}</button>`).join('')}</div>
-<label class="rx-q">${ico('search')}<input data-rxq="1" placeholder="Search profiles or single tests — CBC, TSH, creatinine…" autocomplete="off" value="${E(S.rxu.q)}"></label>
+<label class="rx-q">${ico('search')}<input data-rxq="1" aria-label="Search profiles or tests" placeholder="Search profiles or single tests — CBC, TSH, creatinine…" autocomplete="off" value="${E(S.rxu.q)}"></label>
 <div class="rx-pl" id="rx-pl">${plist()}</div>`;
   };
   const isNum = (x, sx) => !x.o && (x.a || !!R.lim(R.ref(x, sx)) || R.val(x.r) != null);
@@ -143,14 +144,14 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
   const secQC = () => sec('qc', 'Quality checks', 'Live pre-release validation', `<div id="rx-qcb">${qcBody()}</div>`, `<span id="rx-qcbd">${qcBadge()}</span>`);
 
   const secComment = () => sec('cm', 'Comment & interpretation', 'Auto-written from results, fully editable',
-    `${chk('pg.acm', 'Auto-generate from results (stops once you edit the text)')}<textarea id="rx-cm" data-x="pg.cm" placeholder="Comment / interpretation…">${E(R.page().cm)}</textarea><div class="rx-row"><button class="btn" data-ra="cmre">Regenerate</button><button class="btn" data-ra="cmclr">Clear</button></div>`);
+    `${chk('pg.acm', 'Auto-generate from results (stops once you edit the text)')}<textarea id="rx-cmt" aria-label="Comment and interpretation" data-x="pg.cm" placeholder="Comment / interpretation…">${E(R.page().cm)}</textarea><div class="rx-row"><button class="btn" data-ra="cmre">Regenerate</button><button class="btn" data-ra="cmclr">Clear</button></div>`);
 
   /* ---------------- signatures ---------------- */
   const sigSlot = s => {
     const g = S.rx.sig[s], lab = R.lab(), lbl = s === 'l' ? 'Left signature' : 'Right signature';
     let h = `<div class="rx-sgc"><label class="ck rx-cb"><input type="checkbox" data-x="sig.${s}.on"${g.on ? ' checked' : ''}> <b>${lbl}</b></label>`;
     if (!g.on) return h + '</div>';
-    if (lab.lib.length) h += `<div class="fd"><label>Use a saved signatory</label><select data-sglib="${s}"><option value="">— Choose —</option>${lab.lib.map((x, i) => `<option value="${i}">${E(x.n)}${x.d ? ' · ' + E(x.d) : ''}</option>`).join('')}</select></div>`;
+    if (lab.lib.length) h += `<div class="fd"><label for="rxf_lib_${s}">Use a saved signatory</label><select id="rxf_lib_${s}" data-sglib="${s}"><option value="">— Choose —</option>${lab.lib.map((x, i) => `<option value="${i}">${E(x.n)}${x.d ? ' · ' + E(x.d) : ''}</option>`).join('')}</select></div>`;
     h += `<div class="rx-g">${fld(`sig.${s}.n`, 'Name')}${fld(`sig.${s}.d`, 'Designation', { h: 1 })}${fld(`sig.${s}.q`, 'Qualification / reg. no.', { h: 1 })}${fld(`sig.${s}.h`, 'Organisation (optional)')}</div>`;
     h += `<p class="rx-lb">Signature</p>${seg(`sig.${s}.m`, [['font', 'Typed e-sign'], ['img', 'Upload image'], ['', 'Sign by hand']])}`;
     if (g.m === 'font') {
@@ -177,7 +178,7 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
     else if (lab.hdr === 'gap') h += `<div class="rx-g">${fld('lab.gap', 'Blank space at top (mm)', { h: 1, t: 'number', im: 'numeric' })}</div>`;
     else h += `<div class="rx-logo wide">${lab.himg ? `<img src="${lab.himg.u}" alt="Header image">` : '<span>No header image</span>'}<label class="btn rx-up">Upload header<input type="file" accept="image/*" data-lgf="himg" hidden></label>${lab.himg ? '<button class="btn d" data-ra="lgrm" data-k="himg">Remove</button>' : ''}</div>`;
     h += `<p class="rx-lb">Flags</p>${seg('lab.flg', [['hl', 'H / L'], ['ar', '↑ / ↓']])}
-<p class="rx-lb">Print colours</p>${seg('lab.col', [['bw', 'Black & white'], ['acc', 'Accent colour']])}${lab.col === 'acc' ? `<div class="fd"><label>Accent colour</label><input type="color" data-x="lab.acc" value="${E(lab.acc)}" class="rx-col"></div>` : ''}
+<p class="rx-lb">Print colours</p>${seg('lab.col', [['bw', 'Black & white'], ['acc', 'Accent colour']])}${lab.col === 'acc' ? `<div class="fd"><label for="rxf_acc">Accent colour</label><input id="rxf_acc" type="color" data-x="lab.acc" value="${E(lab.acc)}" class="rx-col"></div>` : ''}
 <p class="rx-lb">Text size</p>${seg('lab.fs', [['s', 'Compact'], ['n', 'Normal'], ['l', 'Large']])}
 <div class="rx-g">${chk('lab.bc', 'Barcode (lab no. / patient ID)')}${chk('lab.wm', 'Watermark when status is not “Completed”')}${chk('lab.pn', 'Page numbers (Page x of y)')}${chk('lab.nts', 'Method notes and interpretive footnotes')}${chk('lab.eor', '“*** End of report ***” line')}${chk('lab.seal', 'Machine-generated copy seal')}${chk('lab.dup', 'Duplicate copy seal')}${chk('lab.fit', 'Auto-compact rows so a page fits on one A4 sheet')}${chk('lab.prefill', 'Pre-fill typical results when adding a profile')}</div>
 <p class="rx-lb">Footer</p><div class="rx-g">${fld('lab.pby', 'Printed by', { h: 1 })}${fld('lab.pw', 'Powered by', { h: 1 })}${fld('lab.disc', 'Disclaimer line')}${fld('lab.pre', 'Lab no. prefix', { h: 1 })}<div class="fd h"><label>Next auto no.</label><div class="rx-nx">${E(nextLno(1))}</div></div></div>`;
@@ -200,11 +201,12 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
       if (x.h || x.sub) return;
       const f = R.flag(x, sx), b = document.getElementById('rxf-' + i);
       if (b) { b.textContent = R.flagTxt(f, lab); b.className = 'rx-f' + (f.c ? ' c' : f.f ? ' h' : ''); }
+      if (!x.gm) { const g = document.querySelector(`[data-rw="${i}"][data-c="g"]`), t = R.ref(x, sx); if (g && g !== act && g.value !== t) g.value = t; }
       if (x.a) { const inp = document.querySelector(`[data-rw="${i}"][data-c="r"]`); if (inp && inp !== act && inp.value !== x.r) inp.value = x.r; }
     });
     const q = $1('#rx-qcb'); if (q) q.innerHTML = qcBody();
     const qb = $1('#rx-qcbd'); if (qb) qb.innerHTML = qcBadge();
-    const cm = $1('#rx-cm'); if (cm && cm !== act && cm.value !== pg.cm) cm.value = pg.cm;
+    const cm = $1('#rx-cmt'); if (cm && cm !== act && cm.value !== pg.cm) cm.value = pg.cm;
   };
 
   /* ---------------- lab number ---------------- */
@@ -254,7 +256,7 @@ ${c.demo ? '<div class="rx-demo"><span><b>Demo report.</b> Every field is editab
       x.r = v;
       if (x.a) x.man = v.trim() ? 1 : 0;
     } else if (c === 'g') { x.g = v; x.gm = 1; } else x[c] = v;
-    if (c === 'r' || c === 'g') { R.auto(S.rx); live(); }
+    if (c === 'r' || c === 'g' || c === 'u') { R.auto(S.rx); live(); }
     R.save();
   };
   const inRx = el => el.closest && (el.closest('#rx') || el.closest('#ov'));
